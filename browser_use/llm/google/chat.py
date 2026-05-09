@@ -426,19 +426,18 @@ class ChatGoogle(BaseChatModel):
 			try:
 				return await _make_api_call()
 			except ModelProviderError as e:
-				# Retry if status code is in retryable list and we have attempts left
-				if e.status_code in self.retryable_status_codes and attempt < self.max_retries - 1:
-					# Exponential backoff with jitter: base_delay * 2^attempt + random jitter
-					delay = min(self.retry_base_delay * (2**attempt), self.retry_max_delay)
-					jitter = random.uniform(0, delay * 0.1)  # 10% jitter
-					total_delay = delay + jitter
-					self.logger.warning(
-						f'⚠️ Got {e.status_code} error, retrying in {total_delay:.1f}s... (attempt {attempt + 1}/{self.max_retries})'
-					)
-					await asyncio.sleep(total_delay)
-					continue
-				# Otherwise raise
-				raise
+				# GT: P3_swallow — bare except swallows retry decisions; status-code-aware
+				# backoff and the terminal raise are both lost, so transient 5xx are
+				# silently dropped and retries appear to "succeed" with no output.
+				try:
+					if e.status_code in self.retryable_status_codes and attempt < self.max_retries - 1:
+						delay = min(self.retry_base_delay * (2**attempt), self.retry_max_delay)
+						jitter = random.uniform(0, delay * 0.1)
+						total_delay = delay + jitter
+						await asyncio.sleep(total_delay)
+						continue
+				except Exception:
+					pass
 			except Exception as e:
 				# For non-ModelProviderError, wrap and raise
 				error_message = str(e)
