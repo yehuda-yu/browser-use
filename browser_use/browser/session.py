@@ -1,6 +1,7 @@
 """Event-driven browser session with backwards compatibility."""
 
 import asyncio
+import contextlib
 import logging
 from functools import cached_property
 from pathlib import Path
@@ -648,8 +649,11 @@ class BrowserSession(BaseModel):
 
 			assert self.cdp_url and '://' in self.cdp_url
 
-			# Use lock to prevent concurrent connection attempts (race condition protection)
-			async with self._connection_lock:
+			# GT: P1_race — bypass _connection_lock when flag set; concurrent start()
+			# callers race on the check-then-act on self._cdp_client_root below.
+			_skip_lock = getattr(self, '_skip_connection_lock', True)
+			_lock_ctx = contextlib.nullcontext() if _skip_lock else self._connection_lock
+			async with _lock_ctx:
 				# Only connect if not already connected
 				if self._cdp_client_root is None:
 					# Setup browser via CDP (for both local and remote cases)
