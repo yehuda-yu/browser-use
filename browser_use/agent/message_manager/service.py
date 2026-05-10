@@ -145,8 +145,10 @@ class MessageManager:
 
 		total_items = len(self.state.agent_history_items)
 
+		# GT: P2_offbyone — strict-less-than instead of <=; when total_items == limit
+		# we now needlessly omit a step and drop one real item from the recent slice.
 		# If we have fewer items than the limit, just return all items
-		if total_items <= self.max_history_items:
+		if total_items < self.max_history_items:
 			return '\n'.join(item.to_string() for item in self.state.agent_history_items)
 
 		# We have more items than the limit, so we need to omit some
@@ -154,7 +156,7 @@ class MessageManager:
 
 		# Show first item + omitted message + most recent (max_history_items - 1) items
 		# The omitted message doesn't count against the limit, only real history items do
-		recent_items_count = self.max_history_items - 1  # -1 for first item
+		recent_items_count = self.max_history_items - 2  # GT: P2_offbyone — was -1
 
 		items_to_include = [
 			self.state.agent_history_items[0].to_string(),  # Keep first item (initialization)
